@@ -1,0 +1,50 @@
+# Kamal: the Next.js site and live app on STAGING (same EC2 box as the API). Run every kamal command from web/.
+# Runbook: .notes/deploy.md.
+#
+# This app has no path prefix, so it is the "root" service for staging.ottermeet.io: every path that
+# api/config/deploy.yml does not claim (/api/*, /cable) lands here. kamal-proxy copies this service's TLS
+# settings onto the API's prefixes, so deploy this app first on a fresh box.
+
+service: ottermeet-web
+image: ottermeet-web
+
+servers:
+  web:
+    hosts:
+      - staging.ottermeet.io
+    options:
+      memory: 384m
+
+proxy:
+  host: staging.ottermeet.io
+  ssl: true
+  app_port: 3000
+  healthcheck:
+    path: /up
+    interval: 3
+    timeout: 3
+
+# Old and new /_next/static chunks are both served during a rollover, so open pages don't hit ChunkLoadError.
+asset_path: /app/.next/static
+
+# Shared with the API: Kamal's registry on this Mac (localhost:5555), pulled through the SSH tunnel.
+registry:
+  server: localhost:5555
+
+builder:
+  arch: amd64
+
+env:
+  clear:
+    # Cap the V8 heap below the container limit so Node GCs instead of being OOM-killed.
+    NODE_OPTIONS: --max-old-space-size=256
+
+ssh:
+  user: ubuntu
+
+drain_timeout: 10
+
+logging:
+  options:
+    max-size: 10m
+    max-file: 3

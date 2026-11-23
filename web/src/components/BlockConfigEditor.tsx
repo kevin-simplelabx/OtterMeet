@@ -12,7 +12,7 @@ interface Dilemma { prompt: string; a: string; b: string }
 interface BankItem { topic: string; a: string; b: string }
 
 let bankCache: Promise<BankItem[]> | null = null;
-const loadBank = () => (bankCache ??= api<{ questions: BankItem[] }>('/sessions/question_bank').then((d) => d.questions));
+const loadBank = () => (bankCache ??= api<{ questions: BankItem[] }>('/live_sessions/question_bank').then((d) => d.questions));
 
 export function hasConfigEditor(block: TimelineBlockItem) {
   return ['THIS_OR_THAT', 'WORD_CLOUD', 'FEEDBACK', 'SPEED_QUIZ', 'SPLIT_WORDS', 'IMPOSTER'].includes(block.block_type);
@@ -180,7 +180,7 @@ function SpeedQuizEditor({ config, onChange }: { config: Config; onChange: (c: C
 
 interface PackSummary { id: string; name: string; tribes: number; sample: string[] }
 let packsCache: Promise<PackSummary[]> | null = null;
-const loadPacks = () => (packsCache ??= api<{ packs: PackSummary[] }>('/sessions/word_packs').then((d) => d.packs));
+const loadPacks = () => (packsCache ??= api<{ packs: PackSummary[] }>('/live_sessions/word_packs').then((d) => d.packs));
 
 function PackPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const [packs, setPacks] = useState<PackSummary[]>([]);

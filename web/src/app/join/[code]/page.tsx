@@ -1,28 +1,23 @@
 'use client';
-// Mobile participant controller (spec 9.7). No app, no account: a nickname, an avatar, and a token kept in
-// localStorage so a locked screen or dropped connection rejoins as the same person.
+// Mobile participant controller (spec 9.7). No app, no account: a nickname, an avatar, and a token the server keeps
+// in an HttpOnly cookie for this room, so a locked screen or dropped connection rejoins as the same person. This
+// page never sees the token: the browser sends the cookie to /api and /cable by itself.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button, EmptyState } from '@/ds';
 import { Alert, Field, inputClass } from '@/components/AuthForm';
 import { Wordmark } from '@/components/SiteHeader';
-import { GroupPicker, groupLabel } from '@/components/GroupsEditor';
-import { Dialog } from '@/components/Dialog';
+import { groupLabel } from '@/lib/groups';
 import { ApiError, api } from '@/lib/api';
 import { BLOCK_TYPES } from '@/lib/blocks';
 import { triggerHaptic } from '@/lib/haptics';
 import { useLiveRoom, type RoomEvent } from '@/lib/live';
 import { EmojiShower, type EmojiShowerHandle } from '@/components/stage/EmojiShower';
-import { ImposterPhone, SpeedQuizPhone, SplitWordsPhone } from '@/components/mobile/PartyPhones';
-import { FeedbackPhone, FeedbackToast, QnaPhone, ThisOrThatPhone, WordCloudPhone } from '@/components/mobile/GamePhones';
+import {
+  FeedbackPhone, FeedbackToast, GroupPicker, ImposterPhone, QnaPhone, SpeedQuizPhone, SplitWordsPhone, TableDialog, ThisOrThatPhone, WordCloudPhone,
+  preloadPhones,
+} from '@/components/mobile/lazy';
 import { REACTIONS, type Group, type Participant, type StageState } from '@/lib/types';
-
-const tokenKey = (code: string) => `ottermeet:pt:${code}`;
-const store = {
-  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
-  del: (k: string) => { try { localStorage.removeItem(k); } catch {} },
-};
 
 export default function JoinRoom() {
   const code = useParams<{ code: string }>().code.toUpperCase();
@@ -32,10 +27,10 @@ export default function JoinRoom() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [changingTable, setChangingTable] = useState(false);
   const [me, setMe] = useState<Participant | null>(null);
-  const [token, setToken] = useState<string | undefined>();
 
-  // Only a definite "not found" forgets a saved token. Network blips and a restarting server just retry, so a
-  // phone keeps its identity (and its pair, team and points) through a hiccup.
+  // Always ask "who am I here?" first: only a definite "not found" (no cookie, or it expired) shows the join form.
+  // Network blips and a restarting server just retry, so a phone keeps its identity (and its pair, team and
+  // points) through a hiccup.
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -46,16 +41,11 @@ export default function JoinRoom() {
       if (!cancelled) { setRoom(d.room); setAvatars(d.avatars); setGroups(d.groups ?? []); setPhase('form'); }
     }, (e) => (isMissing(e) ? !cancelled && setPhase('missing') : retry(fresh)));
 
-    const rejoin = (saved: string) => api<{ participant: Participant; room: StageState; groups: Group[] }>(`/join/${code}/me`, { headers: { 'X-Participant-Token': saved } }).then((d) => {
-      if (!cancelled) { setMe(d.participant); setRoom(d.room); setGroups(d.groups ?? []); setToken(saved); setPhase('joined'); }
-    }, (e) => {
-      if (!isMissing(e)) return retry(() => rejoin(saved));
-      store.del(tokenKey(code));
-      fresh();
-    });
+    const rejoin = () => api<{ participant: Participant; room: StageState; groups: Group[] }>(`/join/${code}/me`).then((d) => {
+      if (!cancelled) { setMe(d.participant); setRoom(d.room); setGroups(d.groups ?? []); setPhase('joined'); }
+    }, (e) => (isMissing(e) ? fresh() : retry(rejoin)));
 
-    const saved = store.get(tokenKey(code));
-    if (saved) rejoin(saved); else fresh();
+    rejoin();
     return () => { cancelled = true; clearTimeout(timer); };
   }, [code]);
 
@@ -82,27 +72,24 @@ export default function JoinRoom() {
           </EmptyState>
         )}
         {phase === 'form' && room && (
-          <JoinForm code={code} room={room} avatars={avatars} groups={groups} onJoined={(p, t) => {
-            store.set(tokenKey(code), t); setMe(p); setToken(t); setPhase('joined'); triggerHaptic('success');
+          <JoinForm code={code} room={room} avatars={avatars} groups={groups} onJoined={(p) => {
+            setMe(p); setPhase('joined'); triggerHaptic('success');
           }} />
         )}
-        {phase === 'joined' && me && token && <InRoom code={code} token={token} initial={room} />}
-        {changingTable && me && token && (
-          <Dialog title="Change your table" size="sm" onClose={() => setChangingTable(false)}>
-            <GroupPicker groups={groups} value={me.group ?? null} onChange={async (group) => {
-              const d = await api<{ participant: Participant }>(`/join/${code}/me`, { method: 'PATCH', headers: { 'X-Participant-Token': token }, body: { group } }).catch(() => null);
-              if (d) { setMe(d.participant); triggerHaptic('tap'); }
-              setChangingTable(false);
-            }} />
-            <p className="body-sm m-0 text-ink-muted">Games that play in groups use your new table from their next round.</p>
-          </Dialog>
+        {phase === 'joined' && me && <InRoom code={code} initial={room} />}
+        {changingTable && me && (
+          <TableDialog groups={groups} value={me.group ?? null} onClose={() => setChangingTable(false)} onChange={async (group) => {
+            const d = await api<{ participant: Participant }>(`/join/${code}/me`, { method: 'PATCH', body: { group } }).catch(() => null);
+            if (d) { setMe(d.participant); triggerHaptic('tap'); }
+            setChangingTable(false);
+          }} />
         )}
       </main>
     </div>
   );
 }
 
-function JoinForm({ code, room, avatars, groups, onJoined }: { code: string; room: StageState; avatars: string[]; groups: Group[]; onJoined: (p: Participant, token: string) => void }) {
+function JoinForm({ code, room, avatars, groups, onJoined }: { code: string; room: StageState; avatars: string[]; groups: Group[]; onJoined: (p: Participant) => void }) {
   const [nickname, setNickname] = useState('');
   const [avatar, setAvatar] = useState(avatars[0] ?? '🦦');
   const [group, setGroup] = useState<string | null>(null);
@@ -113,8 +100,8 @@ function JoinForm({ code, room, avatars, groups, onJoined }: { code: string; roo
     e.preventDefault();
     setBusy(true); setError('');
     try {
-      const d = await api<{ participant: Participant; token: string }>(`/join/${code}`, { method: 'POST', body: { nickname, avatar, group } });
-      onJoined(d.participant, d.token);
+      const d = await api<{ participant: Participant }>(`/join/${code}`, { method: 'POST', body: { nickname, avatar, group } });
+      onJoined(d.participant);
     } catch (err) {
       setError((err as Error).message); setBusy(false); triggerHaptic('error');
     }
@@ -149,7 +136,7 @@ function JoinForm({ code, room, avatars, groups, onJoined }: { code: string; roo
   );
 }
 
-function InRoom({ code, token, initial }: { code: string; token: string; initial: StageState | null }) {
+function InRoom({ code, initial }: { code: string; initial: StageState | null }) {
   const [toast, setToast] = useState<{ block_id: string; title: string; tags: string[] } | null>(null);
   const [notice, setNotice] = useState('');
   const onEvent = useCallback((e: RoomEvent) => {
@@ -157,8 +144,9 @@ function InRoom({ code, token, initial }: { code: string; token: string; initial
     else if (e.event === 'ERROR') { setNotice(e.message); triggerHaptic('error'); }
     else if (e.event === 'QNA_ASKED') { setNotice('Sent. Your question is swimming over to the host.'); triggerHaptic('success'); }
   }, []);
-  const { state, connected, perform, mine, qna, upvoted } = useLiveRoom(code, { role: 'participant', participantToken: token, initial, onEvent });
+  const { state, connected, perform, mine, qna, upvoted } = useLiveRoom(code, { role: 'participant', initial, onEvent });
   const last = useRef(0);
+  useEffect(() => { preloadPhones(); }, []);
   const closeToast = useCallback(() => setToast(null), []);
 
   useEffect(() => {

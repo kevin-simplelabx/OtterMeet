@@ -7,8 +7,8 @@ import { api } from '@/lib/api';
 import type { Activity, ImposterTally, QuizTally, SplitTally, SurveyQuestion, Tally } from '@/lib/types';
 import { StragglerRescuePanel } from './StragglerRescuePanel';
 
-export function LiveResults({ sessionId, blockId, activity, tally, rescue }: {
-  sessionId: string; blockId: string; activity: Activity; tally: Tally | null; rescue: () => void;
+export function LiveResults({ liveSessionId, blockId, activity, tally, rescue }: {
+  liveSessionId: string; blockId: string; activity: Activity; tally: Tally | null; rescue: () => void;
 }) {
   if (activity.kind === 'SPEED_QUIZ') {
     const t = tally && 'counts' in tally ? (tally as QuizTally) : null;
@@ -80,7 +80,7 @@ export function LiveResults({ sessionId, blockId, activity, tally, rescue }: {
       </p>
     );
   }
-  if (activity.kind === 'FEEDBACK') return <FeedbackResults sessionId={sessionId} blockId={blockId} count={tally && 'responses' in tally ? tally.responses : 0} />;
+  if (activity.kind === 'FEEDBACK') return <FeedbackResults liveSessionId={liveSessionId} blockId={blockId} count={tally && 'responses' in tally ? tally.responses : 0} />;
   return null;
 }
 
@@ -98,13 +98,13 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
 
 type Result = SurveyQuestion & { count: number; average?: number | null; distribution?: number[]; counts?: number[]; answers?: string[] };
 
-function FeedbackResults({ sessionId, blockId, count }: { sessionId: string; blockId: string; count: number }) {
+function FeedbackResults({ liveSessionId, blockId, count }: { liveSessionId: string; blockId: string; count: number }) {
   const [results, setResults] = useState<Result[] | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
-    api<{ results: Result[] }>(`/sessions/${sessionId}/blocks/${blockId}/results`).then((d) => setResults(d.results), () => setResults([]));
-  }, [open, sessionId, blockId, count]);
+    api<{ results: Result[] }>(`/live_sessions/${liveSessionId}/blocks/${blockId}/results`).then((d) => setResults(d.results), () => setResults([]));
+  }, [open, liveSessionId, blockId, count]);
 
   return (
     <div className="flex flex-col gap-3">

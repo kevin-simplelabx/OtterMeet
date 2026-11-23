@@ -8,3 +8,13 @@ nul
 
 # Personal notes
 .notes/
+.new-notes/
+.api-documents/
+
+# Deploy secrets (Kamal) and Rails keys
+.kamal/secrets*
+**/config/master.key
+**/config/credentials/*.key
+
+# k6 load test output (WIP D6)
+loadtest/results/

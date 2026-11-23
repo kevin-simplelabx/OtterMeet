@@ -9,7 +9,11 @@ gem "puma", ">= 5.0"
 # Redis backs Action Cable and the live-session counters (votes, reactions)
 gem "redis", "~> 5.0"
 
-# Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
+# JSON views, one per role (host / stage / phone) instead of as_json on the models (WIP A2)
+gem "jbuilder", "~> 2.13"
+
+# Host login (WIP A4): Devise on a cookie session; bcrypt hashes the passwords
+gem "devise", "~> 5.0"
 gem "bcrypt", "~> 3.1.7"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
@@ -33,4 +37,17 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+
+  # Tests: RSpec, one factory per model, and one-line validation/association specs
+  gem "rspec-rails", "~> 8.0"
+  gem "factory_bot_rails"
 end
+
+group :test do
+  gem "shoulda-matchers"
+end
+
+gem "rack-attack", "~> 6.7"
+
+gem "sentry-ruby", "~> 7.3"
+gem "sentry-rails", "~> 7.3"

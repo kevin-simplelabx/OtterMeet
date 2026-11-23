@@ -10,21 +10,14 @@ account), and the host running it all from one cockpit. Start with [docs/product
 | Document | What it's for |
 | --- | --- |
 | [README.md](README.md) | How to run it locally, the pages, and the live protocol as built |
-| [docs/ottermeet-tech-spec.md](docs/ottermeet-tech-spec.md) | The target architecture: stack, routes, data model, endpoints, jobs, build order |
+| [docs/ottermeet-tech-spec.md](docs/ottermeet-tech-spec.md) | Part A: the architecture as built (stack, hosting, routes, data model). Part B: what is not built yet |
+| [.notes/README.md](.notes/README.md) | Index of the working notes: decisions, runbooks, measurements (`WIP.md` lists every work item) |
+| [.api-documents/](.api-documents/) | API docs and `openapi.json` for the web client |
 | [docs/slide-customisation-spec.md](docs/slide-customisation-spec.md) | Product decisions and why, plus the build log |
 | [docs/prototype/OtterMeet.html](docs/prototype/OtterMeet.html) | The clickable prototype: what every screen does. Open it in a browser |
 | [web/.env.example](web/.env.example) | Settings the web app reads |
 
-**Still to add to `docs/`.** The specs point to 4 documents that live in the OtterMeet Claude project and aren't in
-this repo yet. Ask Timothy for them:
-
-- `hosting-cost-instructions.md`: the 12 cost rules for anything live, uploaded or cached. Not urgent for the alpha,
-  but they set how the live code should be built (and the hosting bill), so follow them in anything new.
-- `voice-guide.md`: how every word on screen should sound
-- `characters.md`: Otto, Rue and Fin
-- `events-research.md`
-
-The design links in the specs (claude.ai artifacts) are private to Timothy's account. Use the prototype file and
+The design links in the specs (claude.ai artifacts) are private to the previous owner's account. Use the prototype file and
 what's built as the design reference.
 
 ## Where things stand
@@ -34,7 +27,7 @@ what's built as the design reference.
 - **The live product**, on Rails 8.1 + Next.js 15 (see README): host accounts, the sessions portal and timeline
   builder, the cockpit, the big screen (`/stage/:id`), and the phone app (`/join/:code`). There are 7 live
   activities: Lobby with emoji shower, This or That, Word Cloud and Polls, Speed Quiz, Split Words, Imposter, Q&A,
-  and private feedback. Groups and seating are in progress in the working tree.
+  and private feedback. Tables, groups and latecomer seating are built.
 - **The marketing website**, matching the website design: Home, The room, Events, About, Contact, the Help Centre
   (`/help` and an SSG page per article), Privacy and Terms (drafts), Start Free (`/start`), Log In, Join, the 404 page,
   and Pricing behind `NEXT_PUBLIC_SHOW_PRICING`. It includes the share image (`web/public/og.png`), the favicon and
@@ -43,21 +36,21 @@ what's built as the design reference.
 
 Sign-up, log-in and Join were tested end to end against the local API on 9 Nov 2026.
 
-### Where the code differs from the tech spec
+### Decisions that shape the architecture
 
-The app was built before the tech spec was final, so these need a decision, and most need work:
+The tech spec (Part A) now describes what is built. These were decided on the way, with the reason in `.notes/WIP.md`:
 
-| Area | As built | Tech spec |
-| --- | --- | --- |
-| Realtime, jobs, cache | **Redis** (`api/config/cable.yml`), live tallies flushed by an in-process thread (`LiveTicker`) | Solid Cable, Solid Queue and Solid Cache. **No Redis** (cost rule 1) |
-| Live ticker | Runs inside each Puma server process | With more than one process or machine, make sure exactly one flusher runs per live session, e.g. a Solid Queue job |
-| Repo layout | `api/`, `web/` | `apps/api`, `apps/web`, `packages/live-protocol` |
-| Routes | `/portal`, `/host/:id`, `/stage/:id`, `/join/:code` | `/app/...`, `/app/cockpit/:id`, `/screen/:code`, `/live/:code` (`/j/:code` already redirects) |
-| Data model | `sessions` + `timeline_blocks`, `participants`, `responses` | `sessions`, `slides`, `live_runs`, `attendees`, plus events, guests, reports, passports |
-| Sign-in | Own token cookie (`om_session`), email and password | Rails 8 authentication, plus Google, email verification and password reset |
-| Files | None | Active Storage on Cloudflare R2, direct uploads, deck rendering |
-| Tests | **None** (`api/test/` has folders but no tests; `web/` has none) | — |
-| Deploy | No Dockerfile, Kamal or CI | Vercel for web, Fly.io or Render (Singapore) for Rails |
+| Area | Decision |
+| --- | --- |
+| Realtime, counters | **Redis** for Action Cable, live counters, throttles and the ticker lease (A5). No Solid Cable/Queue/Cache. The live ticker runs in every process; a Redis lease picks one flusher (B5, `.notes/live-ticker.md`). |
+| Frontend | **Next.js stays** (C6), deployed with Kamal next to Rails. No Vercel. |
+| Hosting | **Kamal on one AWS EC2 instance** in Singapore, domain on Namecheap. Only **staging** exists (`t2.small`); production size follows the load test (D6). |
+| Origin | Rails and Next.js share **one origin** routed by path (`/api/*`, `/cable` to Rails). No `api.` subdomain, no CORS. |
+| Naming | The model is **`LiveSession`**, with no `/sessions` route (A3). |
+| Sign-in | **Devise** (`database_authenticatable`) on Rails' encrypted cookie session (`om_session`, 30 days, sliding). Same endpoints and JSON as before. See `.api-documents/auth.md`. |
+| Uploads, email | Uploads will use **Carrierwave** (S3 configured later); email will use **SendGrid**, later. Nothing is installed for either. |
+| Tests | RSpec, vitest and Playwright exist and are run locally. There is no CI. |
+| Repo layout | `api/`, `web/` (not `apps/`). No shared `live-protocol` package. |
 
 ### Not built yet
 
@@ -69,8 +62,8 @@ From the website:
 - Email verification and the onboarding questions after sign-up (organisation, what they'll run, group size).
 - Explore (`/explore`): designed, hidden at launch, needs a public-events API.
 
-From the tech spec's build order (section 6): the slide editor and uploads, events (pages, RSVPs, guest list,
-check-in), reports and follow-up emails, the passport and host levels, emails, and later paid plans.
+From Part B of the tech spec: the slide editor and uploads, events (pages, RSVPs, guest list, check-in), reports and
+follow-up emails, the passport and host levels, emails, and later paid plans.
 
 ## Before launch
 
@@ -78,33 +71,38 @@ check-in), reports and follow-up emails, the passport and host levels, emails, a
   `web/src/app/page.tsx`). Replace them with real ones, with permission, or remove the section.
 - **Privacy and Terms** (`web/src/app/privacy`, `web/src/app/terms`): drafts. They need the company name, date, DPO
   contact and a lawyer's review.
-- **Email provider**: not chosen yet (Postmark or Resend proposed). Connect one, with SPF, DKIM and DMARC for
-  hello@ottermeet.io. Contact, password reset and verification depend on it.
+- **Email provider**: SendGrid (decided, after the alpha launch). Authenticate the domain with SPF, DKIM and DMARC in
+  the Namecheap DNS. Contact, password reset and verification depend on it.
 - **Analytics**: a cookie-free tool, so no consent banner is needed under PDPA.
-- **Hosting and domains**: `ottermeet.io` (web), `api.ottermeet.io` (API and `wss://api.ottermeet.io/cable`),
-  `cdn.ottermeet.io` (R2).
-- **Production settings in Rails** (`api/config/environments/production.rb`): mailer host (still `example.com`),
-  `config.hosts`, and the database settings (`OTTERMEET_DATABASE_PASSWORD`, or switch to `DATABASE_URL`).
-- **Web settings** in Vercel: see `web/.env.example`. `NEXT_PUBLIC_CABLE_URL` is required in production. Without
-  it, phones try `:3001` on the website's own host.
+- **Hosting and domains**: one origin, `ottermeet.io` (staging: `staging.ottermeet.io`): A record to an Elastic IP,
+  Let's Encrypt from kamal-proxy. No `api.` subdomain. Production has not been created; see `.notes/deploy.md`.
+- **Production settings in Rails**: `APP_HOST`, `REDIS_URL`, `RAILS_MASTER_KEY` and a database URL are required (the
+  app refuses to boot without them); `config.hosts`, allowed origins and the mailer host derive from `APP_HOST`.
+- **Web settings**: see `web/.env.example`. Leave `NEXT_PUBLIC_CABLE_URL` unset in staging and production so the
+  socket is a relative `/cable` (it is inlined at build time). Set it only locally.
 
 ## Secrets
 
-`api/config/master.key` is not in git or in the handover zip, on purpose. It decrypts `api/config/credentials.yml.enc`.
-Timothy sends it separately. Or generate new credentials for production
-(`bin/rails credentials:edit`). Never commit `.env` files.
+Rails credentials were recreated on 2026-11-19 (the old key is retired). `api/config/credentials.yml.enc` is in git;
+`api/config/master.key` is not and must never be. Set `RAILS_MASTER_KEY` yourself:
+
+- Local: `api/config/master.key` (generated, gitignored).
+- Staging/production: the `RAILS_MASTER_KEY` environment variable, passed through Kamal's `.kamal/secrets` (gitignored).
+- Keep a copy of the key in a password manager. Lose it and the credentials must be recreated.
+
+Never commit `.env` files.
 
 ## Running it locally
 
 Follow the README. One thing to know on Windows: if `http://localhost:3001/up` doesn't answer from Windows while
 Rails is running in WSL, localhost forwarding is off. Set `networkingMode=mirrored` in `%UserProfile%\.wslconfig`
-and run `wsl --shutdown`. Or point `API_ORIGIN` and `NEXT_PUBLIC_CABLE_URL` at the WSL address, which is what the
+and run `wsl --shutdown`. Or point `API_ORIGIN` (it also carries `/cable`) at the WSL address, which is what the
 `web-wsl-ip` entry in `.claude/launch.json` does. Local test host: `host@ottermeet.test` / `otter-test-2026`
 (local seed data only).
 
 ## Rules that apply to all of it
 
-From the product overview: the prototype is the source of truth for what a screen does. Follow the 12 cost rules for
-anything live, uploaded or cached. Write every word in the OtterMeet voice (British spelling, short sentences,
+From the product overview: the prototype is the source of truth for what a screen does. Keep live traffic cheap (batch
+and debounce, see `.notes/live-ticker.md` and `.notes/hot-paths.md`) and phones light. Write every word in the OtterMeet voice (British spelling, short sentences,
 title-case buttons). Use Plus Jakarta Sans and Inter, and keep phones light: no slides, backgrounds or custom fonts
 on phones.

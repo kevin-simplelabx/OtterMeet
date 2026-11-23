@@ -62,7 +62,7 @@ function Lobby({ state, crowd }: { state: StageState; crowd: Crowd }) {
         <p className="title m-0 text-ink-muted break-all">{url.replace(`/${state.code}`, '')}</p>
         <div className="flex flex-col gap-1">
           <span className="eyebrow text-ink-muted">Room code</span>
-          <span className="font-sans font-extrabold text-[clamp(64px,10vw,160px)] leading-none tracking-[0.18em]">{state.code}</span>
+          <span className="font-sans font-extrabold text-[clamp(56px,8vw,160px)] leading-none tracking-[0.18em]">{state.code}</span>
         </div>
         <div className="flex flex-col gap-3">
           <span className="title" aria-live="polite">{crowd.count === 1 ? '1 person is here' : `${crowd.count} people are here`}</span>

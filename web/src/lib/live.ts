@@ -5,9 +5,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createConsumer, type Consumer, type Subscription } from '@rails/actioncable';
 import type { EmojiParticle, Mine, QnaFeed, QnaItem, Roster, StageState, Tally } from './types';
 
-function cableUrl(participantToken?: string) {
-  const base = process.env.NEXT_PUBLIC_CABLE_URL ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:3001/cable`;
-  return participantToken ? `${base}?pt=${encodeURIComponent(participantToken)}` : base;
+// Same origin as the page: Rails answers /cable behind the proxy, so the host cookie (and a phone's HttpOnly
+// room cookie) rides along. The consumer turns a relative path into ws(s)://<this host>/cable. Override only for
+// local dev (see .env.example). Phones add ?room= so Rails knows which room's cookie to read: the code is public
+// (it's on the big screen); the attendee token never goes in the URL, where proxies log it.
+function cableUrl(room?: string) {
+  const base = process.env.NEXT_PUBLIC_CABLE_URL || '/cable';
+  return room ? `${base}?room=${encodeURIComponent(room)}` : base;
 }
 
 type Role = 'host' | 'stage' | 'participant';
@@ -21,7 +25,6 @@ export type RoomEvent =
 
 interface LiveOptions {
   role: Role;
-  participantToken?: string;
   initial?: StageState | null;
   onBurst?: (particles: EmojiParticle[]) => void;
   onCrowd?: (crowd: { count: number; avatars: string[] }) => void;
@@ -34,7 +37,7 @@ export interface StageHint {
   state: StageState;
 }
 
-export function useLiveRoom(code: string | undefined, { role, participantToken, initial = null, onBurst, onCrowd, onEvent }: LiveOptions) {
+export function useLiveRoom(code: string | undefined, { role, initial = null, onBurst, onCrowd, onEvent }: LiveOptions) {
   const [state, setState] = useState<StageState | null>(initial);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [tally, setTally] = useState<Tally | null>(null);
@@ -50,10 +53,10 @@ export function useLiveRoom(code: string | undefined, { role, participantToken, 
   useEffect(() => { if (initial) setState((s) => (!s || initial.rev >= s.rev ? initial : s)); }, [initial]);
 
   useEffect(() => {
-    if (!code || (role === 'participant' && !participantToken)) return;
-    const consumer: Consumer = createConsumer(cableUrl(participantToken));
+    if (!code) return;
+    const consumer: Consumer = createConsumer(cableUrl(role === 'participant' ? code : undefined));
     const sub = consumer.subscriptions.create(
-      { channel: 'SessionChannel', room_code: code, role },
+      { channel: 'LiveSessionChannel', room_code: code, role },
       {
         connected: () => setConnected(true),
         disconnected: () => setConnected(false),
@@ -98,7 +101,7 @@ export function useLiveRoom(code: string | undefined, { role, participantToken, 
       local?.close();
       subRef.current = null;
     };
-  }, [code, role, participantToken]);
+  }, [code, role]);
 
   const perform = useCallback((action: string, data: Record<string, unknown> = {}) => {
     subRef.current?.perform(action, data);

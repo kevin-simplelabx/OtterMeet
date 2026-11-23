@@ -41,8 +41,9 @@ module Ottermeet
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
-    # Host login is an httpOnly cookie (no Rails session store).
-    config.middleware.use ActionDispatch::Cookies
+    # Cookies and the cookie session (host login) are added in config/initializers/session_store.rb.
+    # Secure flag for the login and room cookies; production.rb turns it on (http://localhost in dev/test can't send it).
+    config.x.secure_cookies = false
     config.generators { |g| g.orm :active_record, primary_key_type: :uuid }
   end
 end

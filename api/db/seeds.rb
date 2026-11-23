@@ -1,9 +1,12 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
+# Idempotent: safe to run on every deploy and again on a populated database.
 #
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+# Demo data (a host, one live room with every activity, 150 attendees and their answers) is loaded in development,
+# test and any environment that sets SEED_DEMO=1 (staging runs as production). In production it also needs
+# SEED_HOST_PASSWORD, so a known password never ships by accident.
+#   Host login:    SEED_HOST_EMAIL (default host@ottermeet.test) / SEED_HOST_PASSWORD (default ottermeet-demo)
+#   Room code:     RAFT
+#   Attendees:     "seed-participant-001" .. "seed-participant-150" work as the om_pt_RAFT cookie
+if !Rails.env.production? || ENV["SEED_DEMO"] == "1"
+  require Rails.root.join("db/seeds/demo")
+  DemoSeed.run
+end

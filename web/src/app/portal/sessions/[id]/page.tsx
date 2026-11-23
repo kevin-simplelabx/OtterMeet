@@ -6,15 +6,15 @@ import { Button, CrewNote, RaftToggle } from '@/ds';
 import { Alert, Field, inputClass } from '@/components/AuthForm';
 import { Dialog } from '@/components/Dialog';
 import { GroupsEditor } from '@/components/GroupsEditor';
-import { SessionTimelineBuilder } from '@/components/SessionTimelineBuilder';
+import { LiveSessionTimelineBuilder } from '@/components/LiveSessionTimelineBuilder';
 import { StatusBadge } from '@/components/StatusBadge';
 import { api } from '@/lib/api';
 import type { Group, LiveSession, TimelineBlockItem } from '@/lib/types';
 
-export default function SessionEditor() {
+export default function LiveSessionEditor() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [session, setSession] = useState<LiveSession | null>(null);
+  const [liveSession, setLiveSession] = useState<LiveSession | null>(null);
   const [title, setTitle] = useState('');
   const [blocks, setBlocks] = useState<TimelineBlockItem[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -23,10 +23,10 @@ export default function SessionEditor() {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const load = (s: LiveSession) => { setSession(s); setTitle(s.title); setBlocks(s.blocks); setDirty(false); };
+  const load = (s: LiveSession) => { setLiveSession(s); setTitle(s.title); setBlocks(s.blocks); setDirty(false); };
 
   useEffect(() => {
-    api<{ session: LiveSession }>(`/sessions/${id}`).then((d) => load(d.session), (e) => setError(e.message));
+    api<{ live_session: LiveSession }>(`/live_sessions/${id}`).then((d) => load(d.live_session), (e) => setError(e.message));
   }, [id]);
 
   // Warn before leaving with unsaved timeline changes.
@@ -53,31 +53,31 @@ export default function SessionEditor() {
   }
 
   const save = () => run(async () => {
-    if (title !== session!.title) await api(`/sessions/${id}`, { method: 'PATCH', body: { title } });
-    const { session: s } = await api<{ session: LiveSession }>(`/sessions/${id}/blocks`, { method: 'PUT', body: { blocks } });
+    if (title !== liveSession!.title) await api(`/live_sessions/${id}`, { method: 'PATCH', body: { title } });
+    const { live_session: s } = await api<{ live_session: LiveSession }>(`/live_sessions/${id}/blocks`, { method: 'PUT', body: { blocks } });
     load(s);
     return s;
   }, 'Saved.');
 
   const goLive = () => run(async () => {
     if (dirty && !(await save())) return;
-    await api(`/sessions/${id}/go_live`, { method: 'POST' });
+    await api(`/live_sessions/${id}/go_live`, { method: 'POST' });
     router.push(`/host/${id}`);
   });
 
   const finish = () => run(async () => {
-    const { session: s } = await api<{ session: LiveSession }>(`/sessions/${id}/finish`, { method: 'POST' });
+    const { live_session: s } = await api<{ live_session: LiveSession }>(`/live_sessions/${id}/finish`, { method: 'POST' });
     load(s);
   }, 'Session wrapped. The room code won’t let new people in now.');
 
   const updateSettings = (settings: Partial<LiveSession['settings']>) => run(async () => {
-    const { session: s } = await api<{ session: LiveSession }>(`/sessions/${id}`, { method: 'PATCH', body: { settings } });
-    setSession(s);
+    const { live_session: s } = await api<{ live_session: LiveSession }>(`/live_sessions/${id}`, { method: 'PATCH', body: { settings } });
+    setLiveSession(s);
   });
 
-  if (!session) return error ? <Alert>{error}</Alert> : <p className="body text-ink-muted">Fetching your session…</p>;
+  if (!liveSession) return error ? <Alert>{error}</Alert> : <p className="body text-ink-muted">Fetching your session…</p>;
 
-  const live = session.status === 'LIVE';
+  const live = liveSession.status === 'LIVE';
 
   return (
     <div className="flex flex-col gap-8">
@@ -87,8 +87,8 @@ export default function SessionEditor() {
         <div className="flex flex-col gap-3 flex-[1_1_360px] min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <span className="eyebrow text-ink-muted">Room code</span>
-            <span className="font-sans font-extrabold text-2xl tracking-[0.2em]">{session.room_code}</span>
-            <StatusBadge status={session.status} />
+            <span className="font-sans font-extrabold text-2xl tracking-[0.2em]">{liveSession.room_code}</span>
+            <StatusBadge status={liveSession.status} />
           </div>
           <input aria-label="Session title" className={`${inputClass} heading-2 !text-[28px] !min-h-14`} value={title} maxLength={120}
             onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
@@ -110,7 +110,7 @@ export default function SessionEditor() {
 
       <div className="grid gap-8 grid-cols-[minmax(0,1fr)_320px] max-[960px]:grid-cols-1 items-start">
         <section className="flex flex-col gap-6">
-          <SessionTimelineBuilder blocks={blocks} activeIndex={live ? session.active_block_index : undefined}
+          <LiveSessionTimelineBuilder blocks={blocks} activeIndex={live ? liveSession.active_block_index : undefined}
             onChange={(b) => { setBlocks(b); setDirty(true); }} />
           {/* Room for the floating save bar, so it never covers the last block. */}
           {dirty && <div aria-hidden className="h-20" />}
@@ -122,7 +122,7 @@ export default function SessionEditor() {
             className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-32px)] max-w-[560px] bg-surface-card border border-border rounded-full shadow-float pl-6 pr-2 py-2 flex items-center justify-between gap-3 animate-[om-pop_200ms_ease-out]">
             <span className="body-sm text-ink">You’ve got unsaved changes.</span>
             <div className="flex gap-2">
-              <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setTitle(session.title); setBlocks(session.blocks); setDirty(false); }}>Discard</Button>
+              <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setTitle(liveSession.title); setBlocks(liveSession.blocks); setDirty(false); }}>Discard</Button>
               <Button variant="accent" size="sm" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save Timeline'}</Button>
             </div>
           </div>
@@ -133,31 +133,32 @@ export default function SessionEditor() {
             <h2 className="title m-0">Room settings</h2>
             <div className="flex flex-col gap-1.5">
               <span className="label">Emoji shower</span>
-              <RaftToggle label="Emoji shower" value={session.settings.allow_emoji_shower ? 'on' : 'off'}
+              <RaftToggle label="Emoji shower" value={liveSession.settings.allow_emoji_shower ? 'on' : 'off'}
                 options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
                 onChange={(v: string) => updateSettings({ allow_emoji_shower: v === 'on' })} />
             </div>
             <Field label="Room capacity" hint="Once the raft is this full, new people can’t join.">
-              <input type="number" min={2} max={1000} className={inputClass} defaultValue={session.settings.max_participants}
+              <input type="number" min={2} max={1000} className={inputClass} defaultValue={liveSession.settings.max_participants}
                 onBlur={(e) => {
                   const n = Math.max(2, Math.min(1000, Number(e.target.value) || 150));
-                  if (n !== session.settings.max_participants) updateSettings({ max_participants: n });
+                  if (n !== liveSession.settings.max_participants) updateSettings({ max_participants: n });
                 }} />
             </Field>
           </div>
-          <GroupsEditor groups={session.settings.groups ?? []} busy={busy} onSave={(groups: Group[]) => updateSettings({ groups })} />
+          <GroupsEditor groups={liveSession.settings.groups ?? []} busy={busy} onSave={(groups: Group[]) => updateSettings({ groups })} />
           <CrewNote character="rue">Rue’s tip: put a Holding Screen block on for talks, so phones can still send reactions.</CrewNote>
-          <Button variant="quiet" onClick={() => setConfirmDelete(true)}>Delete Session</Button>
+          {/* The API refuses to delete a live room (409): end it first. */}
+          {liveSession.status !== 'LIVE' && <Button variant="quiet" onClick={() => setConfirmDelete(true)}>Delete Session</Button>}
         </aside>
       </div>
 
       {confirmDelete && (
         <Dialog title="Delete this session?" size="sm" onClose={() => setConfirmDelete(false)}>
-          <p className="body m-0 text-ink-muted">“{session.title}”, its timeline and everyone who joined room {session.room_code} will be removed. This can’t be undone.</p>
+          <p className="body m-0 text-ink-muted">“{liveSession.title}”, its timeline and everyone who joined room {liveSession.room_code} will be removed. This can’t be undone.</p>
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="quiet" onClick={() => setConfirmDelete(false)}>Keep It</Button>
             <Button variant="action" disabled={busy}
-              onClick={() => run(async () => { await api(`/sessions/${id}`, { method: 'DELETE' }); router.replace('/portal'); })}>
+              onClick={() => run(async () => { await api(`/live_sessions/${id}`, { method: 'DELETE' }); router.replace('/portal'); })}>
               Delete Session
             </Button>
           </div>

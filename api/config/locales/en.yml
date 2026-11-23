@@ -11,7 +11,7 @@ en:
         nickname: "That nickname"
         avatar_icon: "That avatar"
         group_code: "Your table"
-      session:
+      live_session:
         title: "The session title"
       timeline_block:
         title: "Every block"
@@ -29,6 +29,7 @@ en:
               blank: "can’t be empty. We need it to log you back in."
               invalid: "doesn’t look quite right. Check for typos?"
             password:
+              blank: "can’t be empty. Pick one with at least 8 characters."
               too_short: "needs at least %{count} characters."
               too_long: "is a little too long (keep it under %{count} characters)."
         participant:
@@ -38,7 +39,7 @@ en:
               too_long: "is a bit long. Keep it under %{count} characters."
             avatar_icon:
               inclusion: "isn’t one of ours. Pick one from the list."
-        session:
+        live_session:
           attributes:
             title:
               blank: "can’t be empty. Give your session a name."

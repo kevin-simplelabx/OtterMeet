@@ -23,7 +23,7 @@ export default function HostCockpit() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const host = useRequireHost();
-  const [session, setSession] = useState<LiveSession | null>(null);
+  const [liveSession, setLiveSession] = useState<LiveSession | null>(null);
   const [initial, setInitial] = useState<StageState | null>(null);
   const [initialRoster, setInitialRoster] = useState<Roster | null>(null);
   const [error, setError] = useState('');
@@ -32,17 +32,17 @@ export default function HostCockpit() {
   // Wide screens get the Q&A queue as its own column instead of a drawer.
   const wide = useMediaQuery('(min-width: 100rem)');
 
-  const load = useCallback(() => api<{ session: LiveSession; live: StageState; roster: Roster }>(`/sessions/${id}/live`).then((d) => {
-    setSession(d.session); setInitial(d.live); setInitialRoster(d.roster);
+  const load = useCallback(() => api<{ live_session: LiveSession; live: StageState; roster: Roster }>(`/live_sessions/${id}/live`).then((d) => {
+    setLiveSession(d.live_session); setInitial(d.live); setInitialRoster(d.roster);
   }, (e) => setError(e.message)), [id]);
 
   useEffect(() => { if (host) load(); }, [host, load]);
 
   const onEvent = useCallback((e: RoomEvent) => { if (e.event === 'ERROR') setError(e.message); }, []);
-  const { state, roster, connected, perform, tally, qna, qnaQueue } = useLiveRoom(session?.room_code, { role: 'host', initial, onEvent });
-  const hint = useStageHint(session?.room_code);
+  const { state, roster, connected, perform, tally, qna, qnaQueue } = useLiveRoom(liveSession?.room_code, { role: 'host', initial, onEvent });
+  const hint = useStageHint(liveSession?.room_code);
   const people = roster ?? initialRoster;
-  const blocks = useMemo(() => session?.blocks ?? [], [session]);
+  const blocks = useMemo(() => liveSession?.blocks ?? [], [liveSession]);
 
   // Tell a stage window on this laptop what to show right away, then ask the server to make it so.
   const goto = useCallback((index: number) => {
@@ -78,7 +78,7 @@ export default function HostCockpit() {
 
   async function act(path: 'go_live' | 'finish') {
     setBusy(true); setError('');
-    try { await api(`/sessions/${id}/${path}`, { method: 'POST' }); await load(); }
+    try { await api(`/live_sessions/${id}/${path}`, { method: 'POST' }); await load(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -86,8 +86,8 @@ export default function HostCockpit() {
   // A named tab, so pressing it again brings back the same stage tab instead of opening another.
   const openStage = () => window.open(`/stage/${id}`, `ottermeet-stage-${id}`);
 
-  if (!host || (!session && !error)) return <p className="body text-ink-muted p-8">Warming up the cockpit…</p>;
-  if (!session || !state) return <div className="p-8"><Alert>{error || 'We couldn’t find that session. It may have drifted off.'}</Alert></div>;
+  if (!host || (!liveSession && !error)) return <p className="body text-ink-muted p-8">Warming up the cockpit…</p>;
+  if (!liveSession || !state) return <div className="p-8"><Alert>{error || 'We couldn’t find that session. It may have drifted off.'}</Alert></div>;
 
   const live = state.status === 'LIVE';
   const current = blocks[state.block_index];
@@ -103,7 +103,7 @@ export default function HostCockpit() {
         <div className="mx-auto w-full max-w-[1800px] px-[clamp(16px,2.5vw,40px)] flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
             <Link href={`/portal/sessions/${id}`} className="body-sm">← Edit</Link>
-            <h1 className="title m-0 truncate">{session.title}</h1>
+            <h1 className="title m-0 truncate">{liveSession.title}</h1>
             <StatusBadge status={state.status} />
             <span className="body-sm text-ink-muted inline-flex items-center gap-1.5" aria-live="polite">
               <span className={`w-2 h-2 rounded-full ${connected ? 'bg-success' : 'bg-action'}`} aria-hidden />
@@ -146,7 +146,7 @@ export default function HostCockpit() {
                 </div>
               </div>
             )}
-            {a && current?.id && <LiveResults sessionId={id} blockId={current.id} activity={a} tally={tally} rescue={() => perform('rescue_stragglers')} />}
+            {a && current?.id && <LiveResults liveSessionId={id} blockId={current.id} activity={a} tally={tally} rescue={() => perform('rescue_stragglers')} />}
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="quiet" icon="arrow-right" onClick={() => step(-1)} disabled={!live || (state.block_index === 0 && state.step === 0)}
                 className="[&_.om-icon]:rotate-180">Previous</Button>
@@ -184,7 +184,7 @@ export default function HostCockpit() {
         </div>
 
         <aside className="flex flex-col gap-6 lg:sticky lg:top-24">
-          <StagePreview sessionId={id} blackout={state.blackout} />
+          <StagePreview liveSessionId={id} blackout={state.blackout} />
           <div className="bg-surface-card border border-border rounded-lg shadow-card p-5 flex flex-col items-center gap-3 text-center">
             <RoomQr code={state.code} size={180} />
             <span className="font-sans font-extrabold text-4xl tracking-[0.2em]">{state.code}</span>
@@ -204,7 +204,7 @@ export default function HostCockpit() {
                     <li key={p.id} className={`flex items-center gap-2 body-sm py-1 ${p.is_connected ? '' : 'opacity-50'}`}>
                       <span className="text-xl" aria-hidden>{p.avatar}</span>
                       <span className="flex-1 truncate">{p.nickname}</span>
-                      {p.group && <span className="meta text-ink-muted whitespace-nowrap">{groupLabel(session.settings.groups ?? [], p.group)}</span>}
+                      {p.group && <span className="meta text-ink-muted whitespace-nowrap">{groupLabel(liveSession.settings.groups ?? [], p.group)}</span>}
                       {!p.is_connected && <span className="meta text-ink-muted">away</span>}
                     </li>
                   ))}

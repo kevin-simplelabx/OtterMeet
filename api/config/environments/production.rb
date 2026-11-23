@@ -1,4 +1,9 @@
 require "active_support/core_ext/integer/time"
+require_relative "../deploy_env"
+
+# Fail the boot with the full list of missing ENV (WIP D4). Skipped for `assets:precompile` in the Docker
+# build, which runs with SECRET_KEY_BASE_DUMMY and has no runtime secrets.
+DeployEnv.check!(ENV, master_key_file: File.expand_path("../master.key", __dir__)) unless ENV["SECRET_KEY_BASE_DUMMY"].present?
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -25,7 +30,15 @@ Rails.application.configure do
   config.force_ssl = true
 
   # Skip http-to-https redirect for the default health check endpoint.
-  # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
+  config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
+
+  # Login cookie is Secure here (staging runs as production too); see ApplicationController#sign_in.
+  config.x.secure_cookies = true
+
+  # Real client IP (rate limiting, logs): kamal-proxy replaces X-Forwarded-For with the visitor's address and reaches
+  # us from a private Docker IP. Only these ranges (loopback + RFC1918, the Rails default, pinned here on purpose) may
+  # vouch for that header. Adding a CDN/load balancer in front means adding its ranges here.
+  config.action_dispatch.trusted_proxies = ActionDispatch::RemoteIp::TRUSTED_PROXIES
 
   # Log to STDOUT with the current request id as a default log tag.
   config.log_tags = [ :request_id ]
@@ -51,7 +64,11 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com" }
+  config.action_mailer.default_url_options = { host: DeployEnv.app_host, protocol: "https" }
+
+  # One origin (ottermeet.io): Rails answers /api and /cable, Next.js the rest. Cable only accepts
+  # handshakes from our own pages, so another site cannot open a socket with a visitor's cookie.
+  config.action_cable.allowed_request_origins = DeployEnv.cable_origins
 
   # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
   # config.action_mailer.smtp_settings = {
@@ -73,11 +90,8 @@ Rails.application.configure do
   config.active_record.attributes_for_inspect = [ :id ]
 
   # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  config.hosts = DeployEnv.hosts
+
+  # Skip DNS rebinding protection for the default health check endpoint (kamal-proxy probes it by IP).
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 end

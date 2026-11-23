@@ -8,5 +8,7 @@ test:
 
 production:
   adapter: redis
-  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
+  # Not ENV.fetch: Rails runs ERB over the whole file in every environment, so a fetch here 500s /cable in dev.
+  # Production can't start without REDIS_URL anyway (DeployEnv.check!).
+  url: <%= ENV["REDIS_URL"] %>
   channel_prefix: ottermeet_production

@@ -90,7 +90,7 @@ export default function RoomPage() {
               </div>
             }>
               <FeatureText eyebrow="For guests" title="On their phones, in seconds."
-                body="People scan the code on the big screen, or type the 4-letter room code at ottermeet.io/join. No app to download, no account to make."
+                body="People scan the code on the big screen, or type the room code at ottermeet.io/join. No app to download, no account to make."
                 bullets={[
                   'Big buttons, one question at a time',
                   'A recap of their session at the end',

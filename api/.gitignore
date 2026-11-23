@@ -7,3 +7,13 @@
 /storage/*
 /config/master.key
 /.env*
+
+# Ignore key files for decrypting credentials and more.
+/config/*.key
+
+# Deploy secrets (Kamal)
+/.kamal/secrets*
+!/.kamal/secrets.example
+
+# Local Redis snapshot (redis-server started from this folder)
+/dump.rdb

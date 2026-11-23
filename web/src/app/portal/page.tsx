@@ -9,17 +9,17 @@ import { api } from '@/lib/api';
 import { formatMinutes } from '@/lib/blocks';
 import type { LiveSession } from '@/lib/types';
 
-export default function SessionsPage() {
+export default function LiveSessionsPage() {
   const router = useRouter();
-  const [sessions, setSessions] = useState<LiveSession[] | null>(null);
+  const [liveSessions, setLiveSessions] = useState<LiveSession[] | null>(null);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    api<{ sessions: LiveSession[] }>('/sessions').then((d) => setSessions(d.sessions), (e) => setError(e.message));
+    api<{ live_sessions: LiveSession[] }>('/live_sessions').then((d) => setLiveSessions(d.live_sessions), (e) => setError(e.message));
   }, []);
 
-  const live = sessions?.find((s) => s.status === 'LIVE');
+  const live = liveSessions?.find((s) => s.status === 'LIVE');
 
   return (
     <div className="flex flex-col gap-8">
@@ -44,9 +44,9 @@ export default function SessionsPage() {
         </div>
       )}
 
-      {sessions === null && !error && <p className="body text-ink-muted">Rounding up your sessions…</p>}
+      {liveSessions === null && !error && <p className="body text-ink-muted">Rounding up your sessions…</p>}
 
-      {sessions?.length === 0 && (
+      {liveSessions?.length === 0 && (
         <div className="max-w-[560px] mx-auto w-full">
           <EmptyState title="Your river is quiet." illustrationLabel="[Otto illustration: floating on its back, holding a clicker]">
             Create a session to get a room code, then lay out the timeline your attendees will play through.
@@ -54,9 +54,9 @@ export default function SessionsPage() {
         </div>
       )}
 
-      {sessions && sessions.length > 0 && (
+      {liveSessions && liveSessions.length > 0 && (
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-          {sessions.map((s) => {
+          {liveSessions.map((s) => {
             const total = s.blocks.reduce((t, b) => t + b.duration_estimate_sec, 0);
             return (
               <a key={s.id} href={`/portal/sessions/${s.id}`}
@@ -76,18 +76,18 @@ export default function SessionsPage() {
         </div>
       )}
 
-      {sessions && sessions.length > 0 && !live && (
+      {liveSessions && liveSessions.length > 0 && !live && (
         <CrewNote character="otto">Otto’s tip: open the stage screen on the projector before you go live, so the QR code is up when people arrive.</CrewNote>
       )}
 
       {creating && (
-        <NewSessionDialog onClose={() => setCreating(false)} onCreated={(s) => router.push(`/portal/sessions/${s.id}`)} />
+        <NewLiveSessionDialog onClose={() => setCreating(false)} onCreated={(s) => router.push(`/portal/sessions/${s.id}`)} />
       )}
     </div>
   );
 }
 
-function NewSessionDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (s: LiveSession) => void }) {
+function NewLiveSessionDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (s: LiveSession) => void }) {
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,8 +97,8 @@ function NewSessionDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     setBusy(true);
     setError('');
     try {
-      const { session } = await api<{ session: LiveSession }>('/sessions', { method: 'POST', body: { title } });
-      onCreated(session);
+      const { live_session } = await api<{ live_session: LiveSession }>('/live_sessions', { method: 'POST', body: { title } });
+      onCreated(live_session);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

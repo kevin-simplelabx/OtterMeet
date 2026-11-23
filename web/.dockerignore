@@ -1,0 +1,15 @@
+# Kept out of the image build context. .env* matters most: a local NEXT_PUBLIC_CABLE_URL would be baked in.
+
+/.git/
+/.gitignore
+/.kamal/
+/.env*
+/.next/
+/node_modules/
+/out/
+/coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+/Dockerfile*
+/.dockerignore

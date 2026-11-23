@@ -95,5 +95,4 @@ export function GroupPicker({ groups, value, onChange }: { groups: Group[]; valu
   );
 }
 
-export const groupLabel = (groups: Group[], code: string | null | undefined) =>
-  code ? groups.find((g) => g.code === code)?.name ?? `Table ${code}` : null;
+export { groupLabel } from '@/lib/groups';

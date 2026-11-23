@@ -6,3 +6,15 @@ inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 # # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
 # Layout/SpaceInsideArrayLiteralBrackets:
 #   Enabled: false
+
+# The first migrations predate this config. They are history: don't rewrite them for layout.
+inherit_mode:
+  merge:
+    - Exclude
+
+AllCops:
+  Exclude:
+    - "db/migrate/20261028090000_create_core_schema.rb"
+    - "db/migrate/20261028120000_create_activity_tables.rb"
+    - "db/migrate/20261028150000_add_pairing_columns.rb"
+    - "db/migrate/20261029090000_add_group_code_to_participants.rb"

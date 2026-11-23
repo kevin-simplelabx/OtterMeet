@@ -26,7 +26,7 @@ export default function StagePage() {
 
   useEffect(() => {
     if (!host) return;
-    api<{ live: StageState; roster: Roster }>(`/sessions/${id}/live`).then((d) => {
+    api<{ live: StageState; roster: Roster }>(`/live_sessions/${id}/live`).then((d) => {
       setInitial(d.live);
       const here = d.roster.participants.filter((p) => p.is_connected);
       setCrowd({ count: d.roster.count, avatars: here.slice(-60).map((p) => p.avatar) });

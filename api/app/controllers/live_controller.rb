@@ -3,8 +3,10 @@ class LiveController < ApplicationController
   before_action :require_account!
 
   def show
-    session = current_account.sessions.includes(:timeline_blocks, :participants).find(params[:id])
-    render json: { session:, live: LiveBroadcast.public_state(session), roster: LiveBroadcast.roster_json(session),
-                   qna: LiveBroadcast.qna_feed_json(session), qna_queue: LiveBroadcast.qna_queue_json(session) }
+    @live_session = current_account.live_sessions.includes(:timeline_blocks, :participants).find(params[:id])
+    @state = LiveBroadcast.public_state(@live_session)
+    @roster = LiveBroadcast.roster_json(@live_session)
+    @qna = LiveBroadcast.qna_feed_json(@live_session)
+    @qna_queue = LiveBroadcast.qna_queue_json(@live_session)
   end
 end

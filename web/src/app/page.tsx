@@ -43,7 +43,7 @@ const SAMPLE_QUOTES = [
 ];
 
 const FAQ = [
-  ['Do people need an app or an account?', 'No. They scan the code on the big screen, or go to ottermeet.io/join and type the 4-letter room code. Logging in is optional.'],
+  ['Do people need an app or an account?', 'No. They scan the code on the big screen, or go to ottermeet.io/join and type the room code. Logging in is optional.'],
   ['How many people can join?', 'During the alpha, up to 100 people per session. When paid plans arrive: up to 50 on Free, 200 on Team and 1,000 on Business.'],
   ['Can I use my own slides?', 'Yes. Upload a PDF, PowerPoint or Keynote deck, and your pages sit in between the games and polls.'],
   ['Can I sell tickets?', 'Not yet. Use your ticketing tool for payment, and OtterMeet for RSVPs, check-in and the room.'],

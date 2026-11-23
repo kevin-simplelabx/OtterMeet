@@ -4,24 +4,13 @@
 module LiveSeating
   module_function
 
-  def seat_latecomer(session)
-    block = session.active_block
-    return unless session.live? && block
-    step = LiveStore.step(session)
-    case block.block_type
-    when "SPLIT_WORDS"
-      return unless step.zero? && Squad.exists?(timeline_block: block, round: 0)
-      Activities::SplitWords.rescue!(session, block)
-    when "IMPOSTER"
-      round, phase = Activities::Imposter.current(step)
-      return unless phase == "words" && Squad.exists?(timeline_block: block, round:)
-      Activities::Imposter.rescue!(session, block, step)
-    else
-      return
-    end
+  def seat_latecomer(live_session)
+    block = live_session.active_block
+    return unless live_session.live? && block
+    return unless Activities.seat_latecomer!(live_session, block, LiveStore.step(live_session))
     # Partners and tablemates see the newcomer too.
-    LiveBroadcast.mine_all(session)
-    Activities.mark_dirty(session, block)
+    LiveBroadcast.mine_all(live_session)
+    Activities.mark_dirty(live_session, block)
   rescue ArgumentError
     nil
   end

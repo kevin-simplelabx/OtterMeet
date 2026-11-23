@@ -1,0 +1,114 @@
+# Kamal: the Rails API on STAGING (one EC2 t2.small, ap-southeast-1). Run every kamal command from api/.
+# Runbook: .notes/deploy.md (order of commands, verification, memory budget).
+#
+# One host, one origin. kamal-proxy routes by path on staging.ottermeet.io:
+#   /api/*, /cable  -> this app (Puma :3001)
+#   everything else -> ottermeet-web (Next.js, web/config/deploy.yml)
+# The prefix is NOT stripped, so Rails still sees /api/... and /cable, and kamal-proxy leaves Set-Cookie
+# paths alone (it only rewrites them when stripping). The login cookie stays Path=/ and reaches /cable.
+#
+# Only staging exists. For production, move the host-specific values below into deploy.staging.yml /
+# deploy.production.yml and run with -d <destination> (secrets then live in .kamal/secrets.<destination>).
+
+service: ottermeet-api
+image: ottermeet-api
+
+servers:
+  web:
+    hosts:
+      - staging.ottermeet.io
+    options:
+      # Budget for a 2 GB box: see "Memory budget" in .notes/deploy.md.
+      memory: 640m
+
+proxy:
+  host: staging.ottermeet.io
+  ssl: true
+  app_port: 3001
+  path_prefixes:
+    - /api
+    - /cable
+  strip_path_prefix: false
+  healthcheck:
+    path: /up
+    interval: 3
+    timeout: 3
+  buffering:
+    # JSON only, no uploads yet (Carrierwave later). Stops large bodies being spooled to disk.
+    max_request_body: 2_000_000
+
+# Kamal runs a registry on this Mac (localhost:5555); the server pulls through the SSH tunnel.
+registry:
+  server: localhost:5555
+
+builder:
+  # t2.small is x86_64. On Apple Silicon this builds under emulation (slower, but no remote builder needed).
+  arch: amd64
+
+env:
+  clear:
+    APP_HOST: staging.ottermeet.io
+    RAILS_LOG_LEVEL: info
+    # Pool for Puma's 3 threads + 4 Action Cable workers + LiveTicker (config/database.yml).
+    DB_POOL: 10
+    # Keep Puma in single mode (no WEB_CONCURRENCY): LiveTicker is leader-elected across containers/hosts
+    # (WIP B5), but it starts before Puma forks, so cluster mode needs it moved to on_worker_boot first.
+  secret:
+    - RAILS_MASTER_KEY
+    - DATABASE_URL
+    - REDIS_URL
+    # Error tracking is off until you add it (WIP C6). To turn it on: put SENTRY_DSN in .kamal/secrets, list it
+    # here, and set SENTRY_ENVIRONMENT: staging under clear. Kamal fails the deploy if a listed secret is missing,
+    # which is why it is not listed by default.
+
+ssh:
+  user: ubuntu
+
+# First boot loads the schema; give it longer than the 30s default on a t2.small.
+deploy_timeout: 90
+# Sockets are cut at once on deploy anyway (kamal-proxy cancels upgraded connections); clients reconnect.
+drain_timeout: 10
+
+logging:
+  options:
+    max-size: 10m
+    max-file: 3
+
+# kamal console | kamal logs | kamal psql
+aliases:
+  console: app exec --interactive --reuse "bin/rails console"
+  logs: app logs -f
+  psql: accessory exec db --interactive --reuse "psql -U ottermeet ottermeet_staging"
+
+accessories:
+  db:
+    image: postgres:17-alpine
+    host: staging.ottermeet.io
+    # Small-box tuning. max_connections covers DB_POOL (10) + console/migrations with room to spare.
+    cmd: postgres -c shared_buffers=96MB -c effective_cache_size=256MB -c work_mem=4MB -c maintenance_work_mem=32MB -c max_connections=30
+    env:
+      clear:
+        POSTGRES_USER: ottermeet
+        POSTGRES_DB: ottermeet_staging
+      secret:
+        - POSTGRES_PASSWORD
+    volumes:
+      - ottermeet-api-db:/var/lib/postgresql/data
+    options:
+      memory: 384m
+    # No port: reachable only on the "kamal" Docker network as ottermeet-api-db:5432.
+
+  redis:
+    image: redis:7.4-alpine
+    host: staging.ottermeet.io
+    # Password from the secret env (sh -c expands it inside the container). noeviction: live counters and
+    # room state must not be silently evicted; AOF keeps them across a Redis restart (WIP A5).
+    cmd: sh -c 'exec docker-entrypoint.sh redis-server --requirepass "$REDIS_PASSWORD" --maxmemory 96mb --maxmemory-policy noeviction --appendonly yes'
+    env:
+      secret:
+        - REDIS_PASSWORD
+    volumes:
+      - ottermeet-api-redis:/data
+    options:
+      memory: 160m
+    # No port: reachable only on the "kamal" Docker network as ottermeet-api-redis:6379.

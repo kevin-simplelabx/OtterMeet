@@ -7,7 +7,7 @@ import { PebbleBadge } from '@/ds';
 const W = 1280;
 const H = 720;
 
-export function StagePreview({ sessionId, blackout }: { sessionId: string; blackout: boolean }) {
+export function StagePreview({ liveSessionId, blackout }: { liveSessionId: string; blackout: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
 
@@ -27,7 +27,7 @@ export function StagePreview({ sessionId, blackout }: { sessionId: string; black
       </div>
       <div ref={box} className="relative w-full aspect-video rounded-lg overflow-hidden bg-black shadow-card border border-border">
         {scale > 0 && (
-          <iframe src={`/stage/${sessionId}?preview=1`} title="Preview of the main screen" tabIndex={-1} aria-hidden
+          <iframe src={`/stage/${liveSessionId}?preview=1`} title="Preview of the main screen" tabIndex={-1} aria-hidden
             className="absolute top-0 left-0 border-0 pointer-events-none origin-top-left"
             style={{ width: W, height: H, transform: `scale(${scale})` }} />
         )}

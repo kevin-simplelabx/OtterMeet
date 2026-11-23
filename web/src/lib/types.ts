@@ -18,13 +18,13 @@ export interface TimelineBlockItem {
   config: Record<string, unknown>;
 }
 
-export type SessionStatus = 'DRAFT' | 'LIVE' | 'COMPLETED';
+export type LiveSessionStatus = 'DRAFT' | 'LIVE' | 'COMPLETED';
 
 export interface LiveSession {
   id: string;
   title: string;
   room_code: string;
-  status: SessionStatus;
+  status: LiveSessionStatus;
   active_block_index: number;
   settings: { allow_emoji_shower: boolean; collect_game_feedback: boolean; max_participants: number; groups?: Group[] };
   created_at: string;
@@ -36,7 +36,7 @@ export interface LiveSession {
 export interface StageState {
   code: string;
   title: string;
-  status: SessionStatus;
+  status: LiveSessionStatus;
   rev: number;
   blackout: boolean;
   block_index: number;
