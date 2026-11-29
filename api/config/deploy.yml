@@ -53,10 +53,15 @@ env:
     DB_POOL: 10
     # Keep Puma in single mode (no WEB_CONCURRENCY): LiveTicker is leader-elected across containers/hosts
     # (WIP B5), but it starts before Puma forks, so cluster mode needs it moved to on_worker_boot first.
+    # STAGING ONLY, for the load test (WIP R3.10): the first boot seeds the demo host, room RAFT and 150 attendees
+    # (db/seeds.rb). Never set on production. db:prepare seeds only when it creates the database.
+    SEED_DEMO: "1"
   secret:
     - RAILS_MASTER_KEY
     - DATABASE_URL
     - REDIS_URL
+    # STAGING ONLY: password of the seeded host host@ottermeet.test (seeding aborts without it in production).
+    - SEED_HOST_PASSWORD
     # Error tracking is off until you add it (WIP C6). To turn it on: put SENTRY_DSN in .kamal/secrets, list it
     # here, and set SENTRY_ENVIRONMENT: staging under clear. Kamal fails the deploy if a listed secret is missing,
     # which is why it is not listed by default.

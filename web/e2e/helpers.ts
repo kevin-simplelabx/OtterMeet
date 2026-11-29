@@ -43,3 +43,45 @@ export async function joinAs(page: Page, code: string, nickname: string) {
   await page.getByLabel('Your nickname').fill(nickname);
   await page.getByRole('button', { name: 'Join Room' }).click();
 }
+
+export interface BlockInput { block_type: string; title?: string; config?: unknown }
+
+/** A draft room with exactly these blocks. An empty config gets the activity's defaults on the server. */
+export async function createRoomWith(request: APIRequestContext, blocks: BlockInput[], title = 'E2E Activity Room'): Promise<Room> {
+  const { live_session } = await ok<{ live_session: { id: string } }>(await request.post('/api/live_sessions', { data: { title } }));
+  const saved = await ok<{ live_session: Room & { room_code: string } }>(await request.put(`/api/live_sessions/${live_session.id}/blocks`, {
+    data: { blocks: blocks.map((b) => ({ block_type: b.block_type, title: b.title ?? b.block_type, duration_estimate_sec: 300, config: b.config ?? {} })) },
+  }));
+  return { id: saved.live_session.id, code: saved.live_session.room_code, title, blocks: saved.live_session.blocks };
+}
+
+/**
+ * The usual live setup: a host signed in on `page` (page.request shares the browser's cookies), a live room whose
+ * first block is the lobby, the cockpit open, and the phones joined and connected. Games deal and start their timers
+ * when the host moves onto them, so tests start in the lobby and press Next like a host would.
+ */
+export async function liveRoomWithPhones(page: Page, browser: Browser, blocks: BlockInput[], nicknames: string[]) {
+  await signUpHost(page.request);
+  const room = await createRoomWith(page.request, [{ block_type: 'LOBBY', title: 'Lobby' }, ...blocks]);
+  await goLive(page.request, room);
+  await page.goto(`/host/${room.id}`);
+  await expect(page.getByText('Connected')).toBeVisible();
+
+  const phones: Page[] = [];
+  const contexts: BrowserContext[] = [];
+  for (const nickname of nicknames) {
+    const p = await phone(browser);
+    contexts.push(p.context);
+    await joinAs(p.page, room.code, nickname);
+    await expect(p.page.getByText('You’re in the raft. We’ll start soon.')).toBeVisible();
+    phones.push(p.page);
+  }
+  // "N here" counts phones with an open socket: dealing seats only those.
+  await expect(page.getByText(`${nicknames.length} here`, { exact: true })).toBeVisible();
+  return { room, phones, close: () => Promise.all(contexts.map((c) => c.close())) };
+}
+
+/** Presses the cockpit's main Next button, checking its label says what the step will do. */
+export async function hostNext(page: Page, label: string | RegExp) {
+  await page.getByRole('button', { name: label }).click();
+}

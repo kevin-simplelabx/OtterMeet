@@ -40,7 +40,7 @@ message is logged once as `REFUSED (...)`; an unexpected one is worth a look.
 ## Before you run it
 
 1. `brew install k6` (tested with k6 v2.4.0).
-2. A host account on staging. The seed host `host@ottermeet.test` / `ottermeet-demo` works if staging was seeded; otherwise
+2. A host account on staging. The seed host `host@ottermeet.test` works (staging seeds it on first boot, `SEED_DEMO=1`); its password is in Keychain: `security find-generic-password -s ottermeet-staging-seed-host -w`; otherwise
    add `-e SIGNUP=1` once to create it (signup is limited to 3 per hour per email).
 3. Smoke-check the realtime path first: `ruby api/script/cable_check.rb https://staging.ottermeet.io --email ... --room <CODE>`.
 4. **Rate limits stay on, on purpose.** 150 joins from one IP is 150 requests a minute against the 600 limit, login is one request.
@@ -65,7 +65,7 @@ Terminal 2, from the repo root. Wait about 10 minutes between runs so the credit
 
 ```bash
 mkdir -p loadtest/results
-export BASE_URL=https://staging.ottermeet.io HOST_EMAIL=host@ottermeet.test HOST_PASSWORD=ottermeet-demo
+export BASE_URL=https://staging.ottermeet.io HOST_EMAIL=host@ottermeet.test HOST_PASSWORD="$(security find-generic-password -s ottermeet-staging-seed-host -w)"
 
 # 0. smoke (2 min): proves the script and the staging path work
 k6 run -e PARTICIPANTS=20 -e SOAK_SEC=5 loadtest/room.js 2>&1 | tee loadtest/results/run-20.log
